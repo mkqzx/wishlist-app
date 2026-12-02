@@ -1,98 +1,130 @@
 console.log("app.js підключено")
 
-// масив обʼєктів з даними про бажання (назва, ціна, пріоритет)
-const wishes = [
-  // {
-  //   name: "Книга",
-  //   price: 600,
-  //   priority: "low"
-  // },
-  // {
-  //   name: "iPhone 18 Pro",
-  //   price: 80_000,
-  //   priority: "high"
-  // },
-  // {
-  //   name: "Гра в Steam",
-  //   price: 230,
-  //   priority: "low"
-  // },
-  // {
-  //   name: "Машина Audi A6",
-  //   price: 3_500_000,
-  //   priority: "high"
-  // },
-  // {
-  //   name: "Сет суші",
-  //   price: 1000,
-  //   priority: "medium"
-  // }
-]
-
 const listContainer = document.querySelector("#wishlist")
-listContainer.querySelectorAll(".wish-card").forEach(card => card.remove())
-const URL = "https://jsonplaceholder.typicode.com/todos?userId=2"
+// listContainer.querySelectorAll(".wish-card").forEach(card => card.remove())
+const API_URL = "https://jsonplaceholder.typicode.com/todos?userId=2"
 const form = document.querySelector("#add-wish-form")
 const wishFormSubmit = document.querySelector("#wish-form-submit")
 
+const { createApp } = Vue;
 
-// функція для завантаження даних із зовнішнього API 
-async function loadWishes() {
-  listContainer.innerHTML = `
-    <div class="loading-message">
-      <p>Завантаження...</p>
-    </div>`
-  
-  wishFormSubmit.disabled = true
-
-    try {
-    const response = await fetch(URL)
-    
-    if (!response.ok) {
-      throw new Error(`Помилка сервера: ${response.status}`)
-    }
-    const data = await response.json()
-    console.log(data)
-    const adaptedWishes = data.map(item => {
-      return {
-        name: item.title,
-        price: Math.floor(Math.random() * 5000) + 100,
-        isBought: item.completed
-      }
-    })
-  
-    wishes.push(...adaptedWishes)
-    renderWishes(wishes)
-
-  } catch (error) {
-    let messageText = "Помилка: мережевий збій - Список бажань недоступний офлайн."
-
-    if (error.message.includes("Помилка сервера")) {
-      messageText = error.message
-    }
-
-    listContainer.innerHTML = `
-    <div class="error-message">
-      <p>${messageText}</p>
-      <button type="button" class="reload-btn">
-        <p>Оновити список</p>
-      </button>
-    </div>`
-    console.error(error)
-    
-  } finally {
-    wishFormSubmit.disabled = false
-    console.log("Обробка завантаження API завершена.")
-  }
+const WishItem = {
+  props: ['id', 'name', 'price', 'priority', 'isBought'],
+  emits: ['toggle'],
+  template: `
+    <article class="wish-card" :class="[{ 'wish-card--bought': isBought }, priority ? 'wish-card--' + priority : '']">
+      <img class="wish-card__img" src="https://ngp-ua.info/wp-content/uploads/2021/04/11-26.jpg" :alt="'Фото ' + name">
+      <div class="wish-card__content">
+        <h3 class="wish-card__name">{{ name }}</h3>
+        <p class="wish-card__price">{{ price }}</p>
+      </div>
+      <div class="wish-card__action">
+        <button type="button" class="wish-card__action-btn" aria-label="Управління карткою">
+          <svg class="wish-card__action-svg" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"></path></svg>
+        </button>
+        <div class="wish-card__dropdown hidden">
+          <div class="wish-card__dropdown-item">
+            <label>Пріоритет:
+              <select class="wish-card__priority-select" :value="priority">
+                <option value="high">Високий</option>
+                <option value="medium">Середній</option>
+                <option value="low">Низький</option>
+              </select>
+            </label>
+          </div>
+          <div class="wish-card__dropdown-item">
+            <label>Придбано:
+            <input type="checkbox"
+            :checked="isBought"
+            @change = "$emit('toggle', id)">
+            </label>
+          </div>
+        </div>
+      </div>
+    </article>`
 }
 
-loadWishes()
+const vueApp = createApp({
+  components: { WishItem },
+  data() {
+    return {
+      wishes: []
+    }
+  },
+  methods: {
+    toggleItem(id) {
+      const wish = this.wishes.find(i => i.id === id)
+      if (wish) {
+        wish.isBought = !wish.isBought
+      }
+    },
+
+    // функція для завантаження даних із зовнішнього API 
+    async loadWishes() {
+      // listContainer.innerHTML = `
+      //   <div class="loading-message">
+      //     <p>Завантаження...</p>
+      //   </div>`
+      
+      wishFormSubmit.disabled = true
+
+        try {
+        const response = await fetch(API_URL)
+        
+        if (!response.ok) {
+          throw new Error(`Помилка сервера: ${response.status}`)
+        }
+        const data = await response.json()
+        console.log(data)
+        const adaptedWishes = data.map(item => {
+          return {
+            id: item.id,
+            name: item.title,
+            price: Math.floor(Math.random() * 5000) + 100,
+            isBought: item.completed
+          }
+        })
+      
+        this.wishes.push(...adaptedWishes)
+        updateTotalCost()
+        // renderWishes(wishes)
+
+      } catch (error) {
+        let messageText = "Помилка: мережевий збій - Список бажань недоступний офлайн."
+
+        if (error.message.includes("Помилка сервера")) {
+          messageText = error.message
+        }
+
+        listContainer.innerHTML = `
+        <div class="error-message">
+          <p>${messageText}</p>
+          <button type="button" class="reload-btn">
+            <p>Оновити список</p>
+          </button>
+        </div>`
+        console.error(error)
+        
+      } finally {
+        wishFormSubmit.disabled = false
+        console.log("Обробка завантаження API завершена.")
+      }
+    }
+  },
+
+
+  mounted() {
+    this.loadWishes();
+  }
+})
+
+const vm = vueApp.mount('#wishlist')
 
 // обробка події для кнопки повторного завантаження сторінки
 listContainer.addEventListener("click", event => {
   const reloadBtn = event.target.closest(".reload-btn")
   if (reloadBtn) {
-    loadWishes()
+    vm.loadWishes()
   }
 })
 
@@ -102,7 +134,11 @@ form.addEventListener("submit", event => {
   event.preventDefault()
 
   // const formWish = new FormData(form) або можна так
-  const formWish = {}
+  const formWish = {
+    id: Date.now(),
+    isBought: false
+  }
+
   for (const element of form.elements)
   {
     if (!element.name) {
@@ -121,8 +157,10 @@ form.addEventListener("submit", event => {
     formWish[element.name] = element.value
   }
 
-  wishes.push(formWish)
-  renderWishes(wishes)
+  // wishes.push(formWish)
+  // renderWishes(wishes)
+  vm.wishes.push(formWish)
+  updateTotalCost()
   form.reset()
 })
 
@@ -185,73 +223,6 @@ listContainer.addEventListener("click", event => {
   }
 })
 
-// функція рендеру: перебирає масив даних, динамічно створює HTML-картки з відповідними 
-// класами та атрибутами пріоритету, після чого додає їх у DOM-контейнер сторінки
-const renderWishes = (wishesArr) => {
-  listContainer.innerHTML = ""
-
-  wishesArr.forEach(wish => {
-    const cardItem = document.createElement("article")
-    cardItem.className = "wish-card"
-
-    // const cardName = document.createElement("h3")
-    // cardName.className = "wish-card__name"
-    // cardName.textContent = wish.name
-
-    // const cardPrice = document.createElement("p")
-    // cardPrice.className = "wish-card__price"
-    // cardPrice.textContent = wish.price
-
-    // cardItem.prepend(cardName, cardPrice)
-
-    cardItem.dataset.priority = wish.priority
-    if (cardItem.dataset.priority === "high") {
-      cardItem.classList.add("wish-card--high")
-    }
-    else if (cardItem.dataset.priority === "medium") {
-      cardItem.classList.add("wish-card--medium")
-    }
-    else if (cardItem.dataset.priority == "low") {
-      cardItem.classList.add("wish-card--low")
-    }
-
-    if (wish.isBought) {
-      cardItem.classList.add("wish-card--bought")
-    }
-
-    cardItem.innerHTML = `
-      <img class="wish-card__img" src="https://ngp-ua.info/wp-content/uploads/2021/04/11-26.jpg" alt="Фото ${wish.name}">
-      <div class="wish-card__content">
-        <h3 class="wish-card__name">${wish.name}</h3>
-        <p class="wish-card__price">${wish.price}</p>
-      </div>
-      <div class="wish-card__action">
-        <button type="button" class="wish-card__action-btn" aria-label="Управління карткою">
-          <svg class="wish-card__action-svg" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"></path></svg>
-        </button>
-        <div class="wish-card__dropdown hidden">
-          <div class="wish-card__dropdown-item">
-            <label>Пріоритет:
-              <select class="wish-card__priority-select">
-                <option value="high" ${wish.priority === "high" ? "selected" : ""}>Високий</option>
-                <option value="medium" ${wish.priority === "medium" ? "selected" : ""}>Середній</option>
-                <option value="low" ${wish.priority === "low" ? "selected" : ""}>Низький</option>
-              </select>
-            </label>
-          </div>
-          <div class="wish-card__dropdown-item">
-            <button type="button" class="wish-card__dropdown-btn" data-action="complete">
-              Позначити як виконане
-            </button>
-          </div>
-        </div>
-      </div>`
-
-    listContainer.prepend(cardItem)
-    document.querySelector(".total-amount__num").textContent = calcTotalCost(wishes)
-  })
-}
-
 function calcTotalCost(wishesArr) {
   let totalCost = 0 
   wishesArr.forEach(wish => {
@@ -260,6 +231,90 @@ function calcTotalCost(wishesArr) {
   return totalCost
 }
 
+function updateTotalCost() {
+  const totalCostEl = document.querySelector(".total-amount__num") 
+  if (totalCostEl) {
+    totalCostEl.textContent = calcTotalCost(vm.wishes)
+  }
+}
+
+// function updateTotalCost() {
+//   const totalCostEl = document.querySelector(".total-amount__num")
+//   if (totalCostEl) {
+//     totalCostEl.textContent = calcTotalCost(vm.wishes)
+//   }
+// }
+
+// функція рендеру: перебирає масив даних, динамічно створює HTML-картки з відповідними 
+// класами та атрибутами пріоритету, після чого додає їх у DOM-контейнер сторінки
+
+// Функцію ручного рендеру DOM з закоментовано,
+// оскільки її повністю замінено Vue-компонентом та директивою v-for
+
+// const renderWishes = (wishesArr) => {
+//   listContainer.innerHTML = ""
+
+//   wishesArr.forEach(wish => {
+//     const cardItem = document.createElement("article")
+//     cardItem.className = "wish-card"
+
+//     // const cardName = document.createElement("h3")
+//     // cardName.className = "wish-card__name"
+//     // cardName.textContent = wish.name
+
+//     // const cardPrice = document.createElement("p")
+//     // cardPrice.className = "wish-card__price"
+//     // cardPrice.textContent = wish.price
+
+//     // cardItem.prepend(cardName, cardPrice)
+
+//     cardItem.dataset.priority = wish.priority
+//     if (cardItem.dataset.priority === "high") {
+//       cardItem.classList.add("wish-card--high")
+//     }
+//     else if (cardItem.dataset.priority === "medium") {
+//       cardItem.classList.add("wish-card--medium")
+//     }
+//     else if (cardItem.dataset.priority == "low") {
+//       cardItem.classList.add("wish-card--low")
+//     }
+
+//     if (wish.isBought) {
+//       cardItem.classList.add("wish-card--bought")
+//     }
+
+//     cardItem.innerHTML = `
+//       <img class="wish-card__img" src="https://ngp-ua.info/wp-content/uploads/2021/04/11-26.jpg" alt="Фото ${wish.name}">
+//       <div class="wish-card__content">
+//         <h3 class="wish-card__name">${wish.name}</h3>
+//         <p class="wish-card__price">${wish.price}</p>
+//       </div>
+//       <div class="wish-card__action">
+//         <button type="button" class="wish-card__action-btn" aria-label="Управління карткою">
+//           <svg class="wish-card__action-svg" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256"><path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"></path></svg>
+//         </button>
+//         <div class="wish-card__dropdown hidden">
+//           <div class="wish-card__dropdown-item">
+//             <label>Пріоритет:
+//               <select class="wish-card__priority-select">
+//                 <option value="high" ${wish.priority === "high" ? "selected" : ""}>Високий</option>
+//                 <option value="medium" ${wish.priority === "medium" ? "selected" : ""}>Середній</option>
+//                 <option value="low" ${wish.priority === "low" ? "selected" : ""}>Низький</option>
+//               </select>
+//             </label>
+//           </div>
+//           <div class="wish-card__dropdown-item">
+//             <button type="button" class="wish-card__dropdown-btn" data-action="complete">
+//               Позначити як виконане
+//             </button>
+//           </div>
+//         </div>
+//       </div>`
+
+//     listContainer.prepend(cardItem)
+//     document.querySelector(".total-amount__num").textContent = calcTotalCost(wishes)
+//   })
+// }
 
 // класичний цикл for: підраховує загальну вартість усіх бажань 
 // та класифікує їх (виводить повідомлення) залежно від пріоритету

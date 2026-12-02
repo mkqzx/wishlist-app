@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Список бажань</title>
   <link rel="stylesheet" href="css/style.css">
+  <!-- Обрано фреймворк Vue, оскільки він нативно підтримує роботу через CDN 
+  без налаштування збирачів та дозволяє легко перенести існуючу HTML-розмітку -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
   <script src="js/app.js" defer></script> 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -99,7 +102,15 @@
       <section class="my-wishes">
         <h2 class="section-title">Мої бажання</h2>
         <div class="wish-grid" id="wishlist">
-          <article class="wish-card wish-card--high">
+          <wish-item v-for="wish in wishes" 
+          :key = "wish.id" 
+          :id="wish.id"
+          :name = "wish.name"
+          :price = "wish.price"
+          :priority = "wish.priority"
+          :is-bought = "wish.isBought"
+          @toggle="toggleItem"></wish-item>
+          <!-- <article class="wish-card wish-card--high">
             <img class="wish-card__img" src="https://myplay.ua/tmp/cache/images/9b/309/402346new-1jpg-1000x1000-f.webp" alt="Фото бажання">
             <div class="wish-card__content">
               <h3 class="wish-card__name">Бажання 1</h3>
@@ -133,7 +144,7 @@
               <h3 class="wish-card__name">Бажання 2</h3>
               <p class="wish-card__price">20</p>
             </div>
-          </article>
+          </article> -->
 
         </div>
       </section>
