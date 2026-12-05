@@ -6,11 +6,115 @@ const API_URL = "https://jsonplaceholder.typicode.com/todos?userId=2"
 const form = document.querySelector("#add-wish-form")
 const wishFormSubmit = document.querySelector("#wish-form-submit")
 
+const STORAGE_KEY = "wishlistItems"
+
+function saveToLocalStorage(items) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
+}
+
+function loadFromLocalStorage() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) {
+      return JSON.parse(raw)
+    } else {
+      return []
+    }
+  } catch (error) {
+    console.error("Пошкоджені дані в localStorage:", error)
+    return []
+  }
+}
+
+const DB_NAME = "WishlistDB"
+const DB_VERSION = 1
+const STORE_NAME = "wishes"
+
+// відкриває базу даних WishlistDB та створює сховище wishes при першому запуску
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) {
+      reject(new Error("IndexedDB не підтримується цим браузером."))
+      return
+    }
+
+    const request = indexedDB.open(DB_NAME, DB_VERSION)
+
+    request.onupgradeneeded = (event) => {
+      const db = event.target.result
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME, { keyPath: "id" })
+      }
+    }
+
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+// додає новий запис або оновлює існуючий за ключем id 
+async function addItem(item) {
+  const db = await openDB()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite")
+    tx.objectStore(STORE_NAME).put({ ...item })
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+  })
+}
+
+// оновлює існуючий запис бажання в IndexedDB 
+async function updateItem(item) {
+  return addItem(item)
+}
+
+// отримує масив усіх збережених бажань зі сховища wishes 
+async function getAllItems() {
+  const db = await openDB()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readonly")
+    const request = tx.objectStore(STORE_NAME).getAll()
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+// видаляє запис бажання з IndexedDB за його id 
+async function deleteItem(id) {
+  const db = await openDB()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite")
+    tx.objectStore(STORE_NAME).delete(id)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+  })
+}
+
+const MIGRATED_KEY = "wishlistMigrated"
+
+// одноразово переносить дані з localStorage у порожню IndexedDB і ставить прапорець міграції
+async function migrateFromLocalStorage() {
+  if (localStorage.getItem(MIGRATED_KEY) === "true") {
+    return
+  }
+
+  const dbItems = await getAllItems()
+  const localItems = loadFromLocalStorage()
+
+  if (dbItems.length === 0 && localItems.length > 0) {
+    for (const item of localItems) {
+      await addItem(item)
+    }
+  }
+
+  localStorage.setItem(MIGRATED_KEY, "true")
+}
+
 const { createApp } = Vue;
 
 const WishItem = {
   props: ['id', 'name', 'price', 'priority', 'isBought'],
-  emits: ['toggle'],
+  emits: ['toggle', 'delete'],
   template: `
     <article class="wish-card" :class="[{ 'wish-card--bought': isBought }, priority ? 'wish-card--' + priority : '']">
       <img class="wish-card__img" src="https://ngp-ua.info/wp-content/uploads/2021/04/11-26.jpg" :alt="'Фото ' + name">
@@ -39,6 +143,9 @@ const WishItem = {
             @change = "$emit('toggle', id)">
             </label>
           </div>
+          <div class="wish-card__dropdown-item">
+            <button type="button" @click="$emit('delete', id)">Видалити</button>
+          </div>
         </div>
       </div>
     </article>`
@@ -51,51 +158,54 @@ const vueApp = createApp({
       wishes: []
     }
   },
+  
   methods: {
-    toggleItem(id) {
+    async toggleItem(id) {
       const wish = this.wishes.find(i => i.id === id)
       if (wish) {
         wish.isBought = !wish.isBought
+        await updateItem(wish)
+        this.wishes = await getAllItems()
       }
     },
 
-    // функція для завантаження даних із зовнішнього API 
+    async removeItem(id) {
+      await deleteItem(id)
+      this.wishes = await getAllItems()
+      updateTotalCost()
+    },
+
+    // функція для завантаження даних із зовнішнього API
     async loadWishes() {
-      // listContainer.innerHTML = `
-      //   <div class="loading-message">
-      //     <p>Завантаження...</p>
-      //   </div>`
-      
       wishFormSubmit.disabled = true
 
-        try {
+      try {
         const response = await fetch(API_URL)
-        
         if (!response.ok) {
           throw new Error(`Помилка сервера: ${response.status}`)
         }
         const data = await response.json()
-        console.log(data)
         const adaptedWishes = data.map(item => {
           return {
             id: item.id,
             name: item.title,
             price: Math.floor(Math.random() * 5000) + 100,
+            priority: null,
             isBought: item.completed
           }
         })
-      
-        this.wishes.push(...adaptedWishes)
+
+        for (const wish of adaptedWishes) {
+          await addItem(wish)
+        }
+        this.wishes = await getAllItems()
         updateTotalCost()
-        // renderWishes(wishes)
 
       } catch (error) {
         let messageText = "Помилка: мережевий збій - Список бажань недоступний офлайн."
-
         if (error.message.includes("Помилка сервера")) {
           messageText = error.message
         }
-
         listContainer.innerHTML = `
         <div class="error-message">
           <p>${messageText}</p>
@@ -104,7 +214,6 @@ const vueApp = createApp({
           </button>
         </div>`
         console.error(error)
-        
       } finally {
         wishFormSubmit.disabled = false
         console.log("Обробка завантаження API завершена.")
@@ -112,9 +221,24 @@ const vueApp = createApp({
     }
   },
 
-
-  mounted() {
-    this.loadWishes();
+  async mounted() {
+    try {
+      await migrateFromLocalStorage()
+      const dbWishes = await getAllItems()
+      if (dbWishes.length > 0) {
+        this.wishes = dbWishes
+        updateTotalCost()
+      } else {
+        await this.loadWishes()
+      }
+    } catch (error) {
+      console.error("Помилка відкриття IndexedDB:", error)
+      listContainer.innerHTML = `
+        <div class="error-message">
+          <p>Не вдалося відкрити локальну базу даних IndexedDB.
+          Можливо, увімкнено приватний режим або сховище заблоковано браузером.</p>
+        </div>`
+    }
   }
 })
 
@@ -130,7 +254,7 @@ listContainer.addEventListener("click", event => {
 
 // обробник відправки форми: зупиняє перезавантаження сторінки, 
 // збирає валідні дані з усіх полів у новий об'єкт та викликає рендер
-form.addEventListener("submit", event => {
+form.addEventListener("submit", async event => {
   event.preventDefault()
 
   // const formWish = new FormData(form) або можна так
@@ -159,7 +283,8 @@ form.addEventListener("submit", event => {
 
   // wishes.push(formWish)
   // renderWishes(wishes)
-  vm.wishes.push(formWish)
+  await addItem(formWish)
+  vm.wishes = await getAllItems()
   updateTotalCost()
   form.reset()
 })
