@@ -364,14 +364,14 @@ function updateTotalCost() {
     totalCostEl.textContent = calcTotalCost(vm.wishes)
   }
   updateSavingsProgress()
+}
 
-  // оновлює прогрес-бар і зберігає введену суму в localStorage при кожній зміні поля
-  if (savingsInput) {
-    savingsInput.addEventListener("input", () => {
-      localStorage.setItem(SAVINGS_KEY, savingsInput.value)
-      updateSavingsProgress()
-    })
-  }
+// оновлює прогрес-бар і зберігає введену суму в localStorage при кожній зміні поля
+if (savingsInput) {
+  savingsInput.addEventListener("input", () => {
+    localStorage.setItem(SAVINGS_KEY, savingsInput.value)
+    updateSavingsProgress()
+  })
 }
 
 const SAVINGS_KEY = "wishlistSavings"
