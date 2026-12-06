@@ -359,11 +359,47 @@ function calcTotalCost(wishesArr) {
 }
 
 function updateTotalCost() {
-  const totalCostEl = document.querySelector(".total-amount__num") 
+  const totalCostEl = document.querySelector(".total-amount__num")
   if (totalCostEl) {
     totalCostEl.textContent = calcTotalCost(vm.wishes)
   }
+  updateSavingsProgress()
+
+  // оновлює прогрес-бар і зберігає введену суму в localStorage при кожній зміні поля
+  if (savingsInput) {
+    savingsInput.addEventListener("input", () => {
+      localStorage.setItem(SAVINGS_KEY, savingsInput.value)
+      updateSavingsProgress()
+    })
+  }
 }
+
+const SAVINGS_KEY = "wishlistSavings"
+const savingsInput = document.querySelector("#savings-input")
+const savingsFill = document.querySelector("#savings-fill")
+const savingsPercent = document.querySelector("#savings-percent")
+
+// відновлюємо раніше введену накопичену суму при завантаженні сторінки
+if (savingsInput) {
+  savingsInput.value = localStorage.getItem(SAVINGS_KEY) || ""
+}
+
+// розраховує відсоток накопиченої суми від загальної вартості бажань і оновлює прогрес-бар
+function updateSavingsProgress() {
+  if (!savingsInput || !savingsFill || !savingsPercent) return
+
+  const totalCost = calcTotalCost(vm.wishes)
+  const savedAmount = Math.max(0, Number(savingsInput.value) || 0)
+
+  let percent = 0
+  if (totalCost > 0) {
+    percent = Math.min(100, Math.round((savedAmount / totalCost) * 100))
+  }
+
+  savingsFill.style.width = `${percent}%`
+  savingsPercent.textContent = `${percent}%`
+}
+
 
 // function updateTotalCost() {
 //   const totalCostEl = document.querySelector(".total-amount__num")
