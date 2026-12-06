@@ -48,6 +48,15 @@
             required>
           </div>
           <div class="wish-form__field">
+            <label for="wish-url" class="wish-form__label">Посилання:</label>
+            <input 
+            type="url" 
+            id="wish-url" 
+            name="url" 
+            class="wish-form__input"
+            placeholder="https://...">
+          </div>
+          <div class="wish-form__field">
             <label for="wish-img" class="wish-form__label">Зображення</label>
             <input 
             type="file" 
@@ -108,6 +117,7 @@
           :name = "wish.name"
           :price = "wish.price"
           :priority = "wish.priority"
+          :url="wish.url"
           :is-bought = "wish.isBought"
           @toggle="toggleItem"
           @delete="removeItem"></wish-item>

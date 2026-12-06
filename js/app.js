@@ -113,13 +113,14 @@ async function migrateFromLocalStorage() {
 const { createApp } = Vue;
 
 const WishItem = {
-  props: ['id', 'name', 'price', 'priority', 'isBought'],
+  props: ['id', 'name', 'price', 'priority', 'url', 'isBought'],
   emits: ['toggle', 'delete'],
   template: `
     <article class="wish-card" :class="[{ 'wish-card--bought': isBought }, priority ? 'wish-card--' + priority : '']">
       <img class="wish-card__img" src="https://ngp-ua.info/wp-content/uploads/2021/04/11-26.jpg" :alt="'Фото ' + name">
       <div class="wish-card__content">
         <h3 class="wish-card__name">{{ name }}</h3>
+        <p class="wish-card__url" v-if="url">{{ url }}</p>
         <p class="wish-card__price">{{ price }}</p>
       </div>
       <div class="wish-card__action">
@@ -191,6 +192,7 @@ const vueApp = createApp({
             name: item.title,
             price: Math.floor(Math.random() * 5000) + 100,
             priority: null,
+            url: `https://example.com/wish/${item.id}`,
             isBought: item.completed
           }
         })
