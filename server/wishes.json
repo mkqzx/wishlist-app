@@ -1,0 +1,58 @@
+[
+  {
+    "id": 1,
+    "name": "Механічна клавіатура",
+    "price": 4200,
+    "priority": "high",
+    "url": "https://example.com/wishes/1",
+    "isBought": false
+  },
+  {
+    "id": 2,
+    "name": "Бездротові навушники",
+    "price": 5600,
+    "priority": "high",
+    "url": "https://example.com/wishes/2",
+    "isBought": true
+  },
+  {
+    "id": 3,
+    "name": "Лампа для робочого столу",
+    "price": 1350,
+    "priority": "medium",
+    "url": "https://example.com/wishes/3",
+    "isBought": false
+  },
+  {
+    "id": 4,
+    "name": "Книга в твердій обкладинці",
+    "price": 520,
+    "priority": "low",
+    "url": "https://example.com/wishes/4",
+    "isBought": true
+  },
+  {
+    "id": 5,
+    "name": "Підставка для ноутбука",
+    "price": 1100,
+    "priority": "medium",
+    "url": "https://example.com/wishes/5",
+    "isBought": false
+  },
+  {
+    "id": 6,
+    "name": "Керамічна чашка ручної роботи",
+    "price": 680,
+    "priority": "low",
+    "url": "https://example.com/wishes/6",
+    "isBought": false
+  },
+  {
+    "id": 7,
+    "name": "Плед бавовняний бежевий",
+    "price": 1490,
+    "priority": null,
+    "url": "https://example.com/wishes/7",
+    "isBought": false
+  }
+]

@@ -2,7 +2,7 @@ console.log("app.js підключено")
 
 // const listContainer = document.querySelector("#wishlist")
 // listContainer.querySelectorAll(".wish-card").forEach(card => card.remove())
-const API_URL = "https://jsonplaceholder.typicode.com/todos?userId=2"
+const API_URL = "/api/wishes"
 const form = document.querySelector("#add-wish-form")
 const wishFormSubmit = document.querySelector("#wish-form-submit")
 
@@ -223,7 +223,7 @@ const vueApp = createApp({
       updateTotalCost()
     },
 
-    // функція для завантаження даних із зовнішнього API
+    // функція для завантаження даних із локального API
     async loadWishes() {
       this.isLoading = true
       this.errorMessage = null
@@ -239,11 +239,11 @@ const vueApp = createApp({
         const adaptedWishes = data.map(item => {
           return {
             id: item.id,
-            name: item.title,
-            price: Math.floor(Math.random() * 5000) + 100,
-            priority: null,
-            url: `https://example.com/wish/${item.id}`,
-            isBought: item.completed
+            name: item.name,
+            price: Number(item.price),
+            priority: item.priority ?? null,
+            url: item.url ?? "",
+            isBought: Boolean(item.isBought)
           }
         })
 
