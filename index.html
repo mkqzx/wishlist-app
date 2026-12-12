@@ -22,7 +22,7 @@
   <div class="main-aside-wrapper">
     <main class="index-main">
       <section class="add-new-wish"> 
-        <h2 class="section-title" ff>Створити нове бажання</h2>
+        <h2 class="section-title">Створити нове бажання</h2>
         <form action="#" class="wish-form" id="add-wish-form">
           <div class="wish-form__field">
             <label for="wish-name" class="wish-form__label">Назва</label>
@@ -111,16 +111,32 @@
       <section class="my-wishes">
         <h2 class="section-title">Мої бажання</h2>
         <div class="wish-grid" id="wishlist">
-          <wish-item v-for="wish in wishes" 
-          :key = "wish.id" 
-          :id="wish.id"
-          :name = "wish.name"
-          :price = "wish.price"
-          :priority = "wish.priority"
-          :url="wish.url"
-          :is-bought = "wish.isBought"
-          @toggle="toggleItem"
-          @delete="removeItem"></wish-item>
+          <div v-if="isLoading" class="loading-message">
+            <p>Завантаження...</p>
+          </div>
+
+          <div v-else-if="errorMessage" class="error-message">
+            <p>{{ errorMessage }}</p>
+            <button v-if="showReloadBtn" type="button" class="reload-btn" @click="loadWishes">
+              <p>Оновити список</p>
+            </button>
+          </div>
+
+          <template v-else>
+            <wish-item
+              v-for="wish in wishes"
+              :key="wish.id"
+              :id="wish.id"
+              :name="wish.name"
+              :price="wish.price"
+              :priority="wish.priority"
+              :url="wish.url"
+              :is-bought="wish.isBought"
+              @toggle="toggleItem"
+              @delete="removeItem"
+              @change-priority="changePriority"
+            ></wish-item>
+          </template>
           <!-- <article class="wish-card wish-card--high">
             <img class="wish-card__img" src="https://myplay.ua/tmp/cache/images/9b/309/402346new-1jpg-1000x1000-f.webp" alt="Фото бажання">
             <div class="wish-card__content">
