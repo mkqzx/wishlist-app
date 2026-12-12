@@ -17,6 +17,10 @@
   <header class="page-header">
     <img src="assets/img/wippy-logo.svg" alt="logo" class="logo-header">
     <h1 class="page-title">Список бажань</h1>
+    <nav class="main-nav">
+      <a href="#/" data-link class="main-nav__link">Усі бажання</a>
+      <a href="#/purchased" data-link class="main-nav__link">Придбані</a>
+    </nav>
   </header>
 
   <div class="main-aside-wrapper">
@@ -108,35 +112,84 @@
         </form>
       </section>
 
-      <section class="my-wishes">
-        <h2 class="section-title">Мої бажання</h2>
-        <div class="wish-grid" id="wishlist">
-          <div v-if="isLoading" class="loading-message">
-            <p>Завантаження...</p>
-          </div>
+      <section class="my-wishes" id="app">
+        <template v-if="currentView === 'home' || currentView === 'purchased'">
+          <h2 class="section-title">{{ pageTitle }}</h2>
+          <div class="wish-grid" id="wishlist">
+            <div v-if="isLoading" class="loading-message">
+              <p>Завантаження...</p>
+            </div>
 
-          <div v-else-if="errorMessage" class="error-message">
-            <p>{{ errorMessage }}</p>
-            <button v-if="showReloadBtn" type="button" class="reload-btn" @click="loadWishes">
-              <p>Оновити список</p>
-            </button>
-          </div>
+            <div v-else-if="errorMessage" class="error-message">
+              <p>{{ errorMessage }}</p>
+              <button v-if="showReloadBtn" type="button" class="reload-btn" @click="loadWishes">
+                <p>Оновити список</p>
+              </button>
+            </div>
 
-          <template v-else>
-            <wish-item
-              v-for="wish in wishes"
-              :key="wish.id"
-              :id="wish.id"
-              :name="wish.name"
-              :price="wish.price"
-              :priority="wish.priority"
-              :url="wish.url"
-              :is-bought="wish.isBought"
-              @toggle="toggleItem"
-              @delete="removeItem"
-              @change-priority="changePriority"
-            ></wish-item>
-          </template>
+            <p v-else-if="displayedWishes.length === 0" class="empty-message">
+              У цьому розділі поки що немає бажань.
+            </p>
+
+            <template v-else>
+              <wish-item
+                v-for="wish in displayedWishes"
+                :key="wish.id"
+                :id="wish.id"
+                :name="wish.name"
+                :price="wish.price"
+                :priority="wish.priority"
+                :url="wish.url"
+                :is-bought="wish.isBought"
+                @toggle="toggleItem"
+                @delete="removeItem"
+                @change-priority="changePriority"
+              ></wish-item>
+            </template>
+          </div>
+        </template>
+        <div v-else-if="currentView === 'detail'" class="wish-detail">
+          <a href="#/" data-link class="wish-detail__back">← Назад до списку</a>
+
+          <article v-if="selectedWish" class="wish-detail__card">
+            <img class="wish-detail__img"
+              src="https://ngp-ua.info/wp-content/uploads/2021/04/11-26.jpg"
+              :alt="'Фото ' + selectedWish.name">
+            <div class="wish-detail__info">
+              <h2 class="section-title">{{ selectedWish.name }}</h2>
+              <p class="wish-detail__price">Ціна: <strong>{{ selectedWish.price }} грн</strong></p>
+              <p class="wish-detail__meta">
+                Статус: <strong>{{ selectedWish.isBought ? 'Придбано' : 'Ще не придбано' }}</strong>
+              </p>
+              <p v-if="selectedWish.priority" class="wish-detail__meta">
+                Пріоритет: <strong>
+                  {{ { high: 'Високий', medium: 'Середній', low: 'Низький' }[selectedWish.priority] }}
+                </strong>
+              </p>
+              <p v-if="selectedWish.url" class="wish-detail__meta">
+                Посилання:
+                <a
+                  :href="selectedWish.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="wish-detail__url"
+                >{{ selectedWish.url }}</a>
+              </p>
+            </div>
+          </article>
+
+          <div v-else class="not-found">
+            <h2 class="section-title">Бажання не знайдено</h2>
+            <p>Запис із таким ідентифікатором відсутній у списку.</p>
+            <a href="#/" data-link class="main-nav__link">На головну</a>
+          </div>
+        </div>
+
+        <div v-else-if="currentView === 'not-found'" class="not-found">
+          <h2 class="section-title">404 — Сторінку не знайдено</h2>
+          <p>Запитуваний маршрут не існує.</p>
+          <a href="#/" data-link class="main-nav__link">Повернутися на головну</a>
+        </div>
           <!-- <article class="wish-card wish-card--high">
             <img class="wish-card__img" src="https://myplay.ua/tmp/cache/images/9b/309/402346new-1jpg-1000x1000-f.webp" alt="Фото бажання">
             <div class="wish-card__content">
@@ -172,8 +225,6 @@
               <p class="wish-card__price">20</p>
             </div>
           </article> -->
-
-        </div>
       </section>
     </main>
 

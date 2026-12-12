@@ -127,8 +127,9 @@ const WishItem = {
       :data-priority="priority || ''">
       <img class="wish-card__img" src="https://ngp-ua.info/wp-content/uploads/2021/04/11-26.jpg" :alt="'Фото ' + name">
       <div class="wish-card__content">
-        <h3 class="wish-card__name">{{ name }}</h3>
-        <p class="wish-card__url" v-if="url">{{ url }}</p>
+        <h3 class="wish-card__name">
+          <a :href="'#/wishes/' + id" data-link class="wish-card__link">{{ name }}</a>
+        </h3>
         <p class="wish-card__price">{{ price }}</p>
       </div>
       <div class="wish-card__action">
@@ -176,7 +177,24 @@ const vueApp = createApp({
       wishes: [],
       isLoading: false,
       errorMessage: null,
-      showReloadBtn: false
+      showReloadBtn: false,
+      currentView: "home",
+      selectedWish: null
+    }
+  },
+
+  computed: {
+    displayedWishes() {
+      if (this.currentView === "purchased") {
+        return this.wishes.filter(wish => wish.isBought)
+      }
+      return this.wishes
+    },
+    pageTitle() {
+      if (this.currentView === "purchased") {
+        return "Придбані бажання"
+      }
+      return "Мої бажання"
     }
   },
 
@@ -249,27 +267,10 @@ const vueApp = createApp({
         console.log("Обробка завантаження API завершена.")
       }
     }
-  },
-
-  async mounted() {
-    try {
-      await migrateFromLocalStorage()
-      const dbWishes = await getAllItems()
-      if (dbWishes.length > 0) {
-        this.wishes = dbWishes
-        updateTotalCost()
-      } else {
-        await this.loadWishes()
-      }
-    } catch (error) {
-      console.error("Помилка відкриття IndexedDB:", error)
-      this.errorMessage = "Не вдалося відкрити локальну базу даних IndexedDB. Можливо, увімкнено приватний режим або сховище заблоковано браузером."
-      this.showReloadBtn = false
-    }
   }
 })
 
-const vm = vueApp.mount('#wishlist')
+const vm = vueApp.mount('#app')
 
 // обробник відправки форми: зупиняє перезавантаження сторінки,
 // збирає валідні дані з усіх полів у новий об'єкт та зберігає в IndexedDB
@@ -365,3 +366,151 @@ if (savingsInput) {
     updateSavingsProgress()
   })
 }
+
+let initPromise = null
+
+// гарантує одноразову міграцію та завантаження бажань із IndexedDB перед рендером маршруту
+async function ensureWishesLoaded() {
+  if (!initPromise) {
+    initPromise = (async () => {
+      try {
+        await migrateFromLocalStorage()
+        const dbWishes = await getAllItems()
+        if (dbWishes.length > 0) {
+          vm.wishes = dbWishes
+          updateTotalCost()
+        } else {
+          await vm.loadWishes()
+        }
+      } catch (error) {
+        console.error("Помилка відкриття IndexedDB:", error)
+        vm.errorMessage = "Не вдалося відкрити локальну базу даних IndexedDB. Можливо, увімкнено приватний режим або сховище заблоковано браузером."
+        vm.showReloadBtn = false
+      }
+    })()
+  }
+  return initPromise
+}
+
+// view для маршруту "/" — показує повний список бажань із IndexedDB
+async function renderHome() {
+  await ensureWishesLoaded()
+  if (vm.errorMessage) return
+  vm.wishes = await getAllItems()
+  vm.selectedWish = null
+  vm.currentView = "home"
+  updateTotalCost()
+}
+
+// view для маршруту "/purchased" — показує лише придбані бажання 
+async function renderPurchased() {
+  await ensureWishesLoaded()
+  if (vm.errorMessage) return
+  vm.wishes = await getAllItems()
+  vm.selectedWish = null
+  vm.currentView = "purchased"
+  updateTotalCost()
+}
+
+// view для маршруту "/wishes/:id" — знаходить один запис за id
+async function renderWishDetail(params) {
+  await ensureWishesLoaded()
+  if (vm.errorMessage) return
+  const items = await getAllItems()
+  vm.wishes = items
+  vm.selectedWish = items.find(wish => String(wish.id) === String(params.id)) || null
+  vm.currentView = "detail"
+  updateTotalCost()
+}
+
+// таблиця маршрутів SPA: зіставляє URL-патерн із відповідною view-функцією
+const routes = [
+  { path: "/", view: renderHome },
+  { path: "/wishes/:id", view: renderWishDetail },
+  { path: "/purchased", view: renderPurchased }
+]
+
+// порівнює поточний шлях із патернами маршрутів і витягує динамічні параметри 
+function matchRoute(path) {
+  const pathParts = path.split("/").filter(Boolean)
+
+  for (const route of routes) {
+    const routeParts = route.path.split("/").filter(Boolean)
+    if (routeParts.length !== pathParts.length) continue
+
+    const params = {}
+    const isMatch = routeParts.every((part, i) => {
+      if (part.startsWith(":")) {
+        params[part.slice(1)] = pathParts[i]
+        return true
+      }
+      return part === pathParts[i]
+    })
+
+    if (isMatch) {
+      return { view: route.view, params }
+    }
+  }
+
+  return null // маршрут не знайдено — сторінка 404
+}
+
+// програмно змінює хеш URL без перезавантаження сторінки
+function navigate(path) {
+  const targetHash = path.startsWith("#") ? path : `#${path}`
+  if (location.hash === targetHash) {
+    renderRoute()
+  } else {
+    location.hash = targetHash
+  }
+}
+
+// перехоплює кліки по внутрішніх посиланнях із data-link замість стандартного переходу
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("a[data-link]")
+  if (!link) return
+
+  event.preventDefault()
+  navigate(link.getAttribute("href"))
+})
+
+// підсвічує активний пункт навігації відповідно до поточного маршруту
+function updateActiveNavLink(currentPath) {
+  document.querySelectorAll("a[data-link].main-nav__link").forEach((link) => {
+    const linkPath = (link.getAttribute("href") || "").replace(/^#/, "") || "/"
+    link.classList.toggle("main-nav__link--active", linkPath === currentPath)
+  })
+}
+
+const addWishSection = document.querySelector(".add-new-wish")
+const totalAside = document.querySelector(".total-amount")
+const mainAsideWrapper = document.querySelector(".main-aside-wrapper")
+
+// визначає поточний маршрут за location.hash і викликає відповідну view-функцію
+function renderRoute() {
+  const path = location.hash.slice(1) || "/"
+  updateActiveNavLink(path)
+
+  const isHome = path === "/"
+
+  if (addWishSection) {
+    addWishSection.classList.toggle("hidden", !isHome)
+  }
+  if (totalAside) {
+    totalAside.classList.toggle("hidden", !isHome)
+  }
+  if (mainAsideWrapper) {
+    mainAsideWrapper.classList.toggle("main-aside-wrapper--full", !isHome)
+  }
+
+  const matched = matchRoute(path)
+  if (matched) {
+    matched.view(matched.params)
+  } else {
+    vm.selectedWish = null
+    vm.currentView = "not-found"
+  }
+}
+
+window.addEventListener("hashchange", renderRoute)
+window.addEventListener("DOMContentLoaded", renderRoute)
