@@ -166,14 +166,17 @@
                   {{ { high: 'Високий', medium: 'Середній', low: 'Низький' }[selectedWish.priority] }}
                 </strong>
               </p>
-              <p v-if="selectedWish.url" class="wish-detail__meta">
+              <p v-if="safeSelectedWishUrl" class="wish-detail__meta">
                 Посилання:
                 <a
-                  :href="selectedWish.url"
+                  :href="safeSelectedWishUrl"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="wish-detail__url"
-                >{{ selectedWish.url }}</a>
+                  class="wish-detail__url">
+                  {{ safeSelectedWishUrl }}</a>
+              </p>
+              <p v-else-if="selectedWish.url" class="wish-detail__meta">
+                Посилання: <em>заблоковано (небезпечна схема URL)</em>
               </p>
             </div>
           </article>

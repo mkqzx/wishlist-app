@@ -110,6 +110,23 @@ async function migrateFromLocalStorage() {
   localStorage.setItem(MIGRATED_KEY, "true")
 }
 
+// перевіряє, що URL має безпечну схему http: або https: 
+function sanitizeUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return ""
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return ""
+
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.href
+    }
+    return ""
+  } catch {
+    return ""
+  }
+}
+
 const { createApp } = Vue
 
 const WishItem = {
@@ -195,6 +212,9 @@ const vueApp = createApp({
         return "Придбані бажання"
       }
       return "Мої бажання"
+    },
+    safeSelectedWishUrl() {
+      return this.selectedWish ? sanitizeUrl(this.selectedWish.url) : ""
     }
   },
 
@@ -242,7 +262,7 @@ const vueApp = createApp({
             name: item.name,
             price: Number(item.price),
             priority: item.priority ?? null,
-            url: item.url ?? "",
+            url: sanitizeUrl(item.url),
             isBought: Boolean(item.isBought)
           }
         })
@@ -300,6 +320,7 @@ form.addEventListener("submit", async event => {
     formWish[element.name] = element.value
   }
 
+  formWish.url = sanitizeUrl(formWish.url)
   await addItem(formWish)
   vm.wishes = await getAllItems()
   updateTotalCost()
@@ -314,6 +335,17 @@ formPriceInput.addEventListener("input", () => {
     formPriceInput.setCustomValidity("Ціна повинна бути більшою за 0.")
   } else {
     formPriceInput.setCustomValidity("")
+  }
+})
+
+const formUrlInput = document.querySelector("#wish-url")
+// блокує небезпечні схеми URL, дозволяючи лише http:// або https://
+formUrlInput.addEventListener("input", () => {
+  const value = formUrlInput.value.trim()
+  if (value !== "" && !sanitizeUrl(value)) {
+    formUrlInput.setCustomValidity("Посилання має починатися з http:// або https://.")
+  } else {
+    formUrlInput.setCustomValidity("")
   }
 })
 
