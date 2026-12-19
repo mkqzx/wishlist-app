@@ -3,6 +3,7 @@ console.log("app.js підключено")
 // const listContainer = document.querySelector("#wishlist")
 // listContainer.querySelectorAll(".wish-card").forEach(card => card.remove())
 const API_URL = "/api/wishes"
+const API_TIMEOUT_MS = 5000
 const form = document.querySelector("#add-wish-form")
 const wishFormSubmit = document.querySelector("#wish-form-submit")
 
@@ -243,18 +244,24 @@ const vueApp = createApp({
       updateTotalCost()
     },
 
-    // функція для завантаження даних із локального API
+    // завантаження даних із локального API з обмеженням часу очікування через AbortController
     async loadWishes() {
       this.isLoading = true
       this.errorMessage = null
       this.showReloadBtn = false
       wishFormSubmit.disabled = true
 
+      const controller = new AbortController()
+      const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT_MS)
+
       try {
-        const response = await fetch(API_URL)
+        const response = await fetch(API_URL, { signal: controller.signal })
         if (!response.ok) {
-          throw new Error(`Помилка сервера: ${response.status}`)
+          const serverError = new Error(`Помилка сервера: код відповіді ${response.status}.`)
+          serverError.isServerError = true
+          throw serverError
         }
+
         const data = await response.json()
         const adaptedWishes = data.map(item => {
           return {
@@ -274,14 +281,20 @@ const vueApp = createApp({
         updateTotalCost()
 
       } catch (error) {
-        let messageText = "Помилка: мережевий збій - Список бажань недоступний офлайн."
-        if (error.message.includes("Помилка сервера")) {
+        let messageText
+        if (error.name === "AbortError") {
+          messageText = "Перевищено час очікування відповіді від сервера. Спробуйте пізніше."
+        } else if (error.isServerError) {
           messageText = error.message
+        } else {
+          messageText = "Відсутнє з'єднання з мережею або сервером. Перевірте підключення."
         }
+
         this.errorMessage = messageText
         this.showReloadBtn = true
         console.error(error)
       } finally {
+        clearTimeout(timeoutId)
         this.isLoading = false
         wishFormSubmit.disabled = false
         console.log("Обробка завантаження API завершена.")
